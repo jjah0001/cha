@@ -659,7 +659,12 @@ nav.chap{z-index:5}
 .wuyi .rows path{fill:none;stroke:currentColor;stroke-width:4.5;stroke-linecap:round}
 /* the danxia cliffs: rain streaks down the red walls, green on the crowns; stone walls under the tea terraces, boulders between */
 .wuyi .back{fill:var(--danxia);opacity:.06}
-.wuyi .cliffs{fill:none;stroke:var(--danxia);stroke-width:1.3;stroke-linecap:round;opacity:.2}
+.wuyi .cliffs{fill:none;stroke:color-mix(in srgb,var(--danxia) 55%,#1E1A18);stroke-width:1.3;stroke-linecap:round;opacity:.24}
+.wuyi .pines{fill:currentColor;stroke:currentColor;stroke-width:.8;stroke-linejoin:round;opacity:.2}
+.wuyi .bamboo{opacity:.2}.wuyi .far-bamboo{opacity:.16}
+.wuyi .bamboo .culm{fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}.wuyi .bamboo .leaf{fill:currentColor}
+.wuyi .keng{opacity:.12}.wuyi .keng path{fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round}
+.wuyi .keng .kwall{stroke:var(--bank);stroke-width:1.2;stroke-dasharray:3 1.4;opacity:.8}
 .wuyi .caps{fill:currentColor;opacity:.13}
 .wuyi .walls path{fill:none;stroke:var(--bank);stroke-width:1.5;stroke-dasharray:4 1.6;opacity:.5}
 .wuyi .rocks{fill:var(--danxia);opacity:.12}
@@ -3389,23 +3394,67 @@ $("regTotal").textContent=XT.length.toLocaleString("en");
      crown and a cap of green on top, standing on a short talus slope: 大王峰's broad dome on the left, 天游峰 behind,
      slender 玉女峰 by the stream. The ridge line between them stays low. Peaks: [centre, top, half-width, foot] */
   const PEAKS=[[150,62,30,150],[330,30,40,144],[537,86,23,147],[752,28,36,138],[868,74,13,150],[966,76,22,140],[1168,96,28,132]];
-  const peakD=([c,t,w,f])=>{const sh=Math.min(24,w*0.6), W=w*1.28;
-    return `C${c-W-6} ${f-2} ${c-W-2} ${f-8} ${c-W} ${f-16}C${c-w*1.14} ${f-40} ${c-w*1.03} ${t+sh+12} ${c-w} ${t+sh}`+
-      `C${c-w*0.97} ${t+5} ${c-w*0.5} ${t} ${c+w*0.1} ${t}C${c+w*0.6} ${t} ${c+w*0.95} ${t+6} ${c+w*0.98} ${t+sh*0.8}`+
-      `C${c+w*1.02} ${t+sh+14} ${c+w*1.12} ${f-40} ${c+W} ${f-16}C${c+W+2} ${f-8} ${c+W+6} ${f-2} ${c+W+14} ${f}`;};
+  /* Anyone who grew up under these peaks knows each one by its shape, so they are not drawn alike:
+     大王峰 a broad bald dome like an official's gauze hat; 天游峰 and 晒布岩 a sheer wall, flat on top, stepping down on the
+     right; 玉女峰 slim at the waist with a head of green; 三仰峰, the highest, three slabs tilted back one behind the other;
+     接笋峰 a thin column cracked across like joined bamboo shoots; 鹰嘴岩 a dome hooked over like an eagle's beak (the
+     slopes under it are 岩茶 gardens); and a plain crown at the far end. Each runs from the ridge on its left (c-W-14,f)
+     to the ridge on its right (c+W+14,f) */
+  const KIND=["dome","wall","maiden","tilt","shoot","beak","dome"];
+  const talusL=(c,W,f)=>`C${c-W-6} ${f-2} ${c-W-2} ${f-8} ${c-W} ${f-16}`, talusR=(c,W,f)=>`C${c+W+2} ${f-8} ${c+W+6} ${f-2} ${c+W+14} ${f}`;
+  const peakD=([c,t,w,f],k)=>{const W=w*1.28, sh=Math.min(24,w*0.6);
+    if(k==="dome") return talusL(c,W,f)+`C${c-w*1.12} ${f-42} ${c-w*1.04} ${t+30} ${c-w*0.96} ${t+19}C${c-w*0.86} ${t+3} ${c-w*0.45} ${t-2} ${c} ${t-2}`+
+      `C${c+w*0.45} ${t-2} ${c+w*0.86} ${t+3} ${c+w*0.96} ${t+19}C${c+w*1.04} ${t+30} ${c+w*1.12} ${f-42} ${c+W} ${f-16}`+talusR(c,W,f);
+    if(k==="wall") return talusL(c,W,f)+`C${c-w*1.06} ${f-50} ${c-w*1.01} ${t+30} ${c-w} ${t+9}C${c-w*0.98} ${t+1} ${c-w*0.8} ${t-1} ${c-w*0.5} ${t-1}`+
+      `L${c+w*0.45} ${t+3}C${c+w*0.7} ${t+4} ${c+w*0.78} ${t+10} ${c+w*0.8} ${t+22}L${c+w*0.82} ${t+30}C${c+w*0.95} ${t+31} ${c+w*1.08} ${t+34} ${c+w*1.1} ${t+44}`+
+      `C${c+w*1.14} ${f-44} ${c+w*1.18} ${f-30} ${c+W} ${f-16}`+talusR(c,W,f);
+    if(k==="maiden") return talusL(c,W,f)+`C${c-w*1.1} ${f-38} ${c-w*0.72} ${t+48} ${c-w*0.74} ${t+30}C${c-w*0.82} ${t+16} ${c-w*0.7} ${t} ${c} ${t}`+
+      `C${c+w*0.7} ${t} ${c+w*0.84} ${t+16} ${c+w*0.76} ${t+30}C${c+w*0.72} ${t+48} ${c+w*1.1} ${f-38} ${c+W} ${f-16}`+talusR(c,W,f);
+    if(k==="tilt") return talusL(c,W,f)+`C${c-w*1.1} ${f-40} ${c-w*1.04} ${t+56} ${c-w} ${t+46}L${c-w*0.5} ${t+30}L${c-w*0.46} ${t+38}`+
+      `L${c-w*0.1} ${t+15}L${c-w*0.04} ${t+24}L${c+w*0.42} ${t+1}C${c+w*0.62} ${t-3} ${c+w*0.84} ${t+3} ${c+w*0.92} ${t+sh}`+
+      `C${c+w*1.02} ${t+sh+16} ${c+w*1.12} ${f-40} ${c+W} ${f-16}`+talusR(c,W,f);
+    if(k==="shoot") return talusL(c,W,f)+`C${c-w*1.1} ${f-36} ${c-w*0.92} ${t+34} ${c-w*0.92} ${t+14}C${c-w*0.9} ${t+2} ${c-w*0.4} ${t-1} ${c} ${t-1}`+
+      `C${c+w*0.4} ${t-1} ${c+w*0.9} ${t+2} ${c+w*0.92} ${t+14}C${c+w*0.92} ${t+34} ${c+w*1.1} ${f-36} ${c+W} ${f-16}`+talusR(c,W,f);
+    /* beak: the crown leans out to the left and hooks down over thin air */
+    return talusL(c,W,f)+`C${c-w*1.16} ${f-24} ${c-w*1.0} ${t+50} ${c-w*0.96} ${t+38}C${c-w*0.92} ${t+30} ${c-w*0.9} ${t+26} ${c-w*0.98} ${t+21}`+
+      `C${c-w*1.16} ${t+17} ${c-w*1.4} ${t+17} ${c-w*1.58} ${t+22}C${c-w*1.4} ${t+6} ${c-w*0.95} ${t-1} ${c-w*0.35} ${t-2}`+
+      `C${c+w*0.2} ${t-3} ${c+w*0.74} ${t+2} ${c+w*0.9} ${t+16}C${c+w*1.02} ${t+28} ${c+w*1.1} ${f-40} ${c+W} ${f-16}`+talusR(c,W,f);};
   /* the ridge between two peaks sags a little instead of running dead straight */
   let FAR="M0 260V150", px=0, pf=150;
-  PEAKS.forEach(P=>{const [c,,w,f]=P, x0=c-w*1.28-14; FAR+=`Q${((px+x0)/2).toFixed(0)} ${Math.max(pf,f)+5} ${x0.toFixed(1)} ${f}`+peakD(P); px=c+w*1.28+14; pf=f;});
+  PEAKS.forEach((P,i)=>{const [c,,w,f]=P, x0=c-w*1.28-14; FAR+=`Q${((px+x0)/2).toFixed(0)} ${Math.max(pf,f)+5} ${x0.toFixed(1)} ${f}`+peakD(P,KIND[i]); px=c+w*1.28+14; pf=f;});
   FAR+=`Q${((px+1200)/2).toFixed(0)} ${pf+4} 1200 140V260Z`;
   /* a second line of peaks farther back, fainter, so the range has depth (kept clear of the moon's spot) */
   const BACK=[[238,74,20,140],[440,60,26,140],[1062,62,24,134]];
-  const BACKD="M0 260V146"+BACK.map(P=>{const [c,,w,f]=P; return `L${(c-w*1.28-14).toFixed(1)} ${f}`+peakD(P);}).join("")+"L1200 146V260Z";
-  /* rain streaks down each cliff face, uneven, and the green on each crown */
-  const cliffs=PEAKS.map(([c,t,w,f])=>{let d=""; const n=Math.max(2,Math.round(w/9));
-    for(let i=0;i<n;i++){const k=(i+0.5)/n*2-1, x=c+k*w*0.82, y0=t+Math.min(24,w*0.6)*Math.abs(k)+8+((i*7)%9), y1=f-22-((i*13)%(w*0.9));
-      d+=`M${x.toFixed(1)} ${y0.toFixed(1)}L${(x+k*w*0.12).toFixed(1)} ${y1.toFixed(1)}`;} return d;}).join("");
-  const caps=PEAKS.map(([c,t,w])=>`M${c-w*0.8} ${t+w*0.32}C${c-w*0.7} ${t+2} ${c-w*0.35} ${t-1.5} ${c} ${t-1.5}C${c+w*0.35} ${t-1.5} ${c+w*0.7} ${t+2} ${c+w*0.8} ${t+w*0.32}`+
+  const BACKD="M0 260V146"+BACK.map(P=>{const [c,,w,f]=P; return `L${(c-w*1.28-14).toFixed(1)} ${f}`+peakD(P,"dome");}).join("")+"L1200 146V260Z";
+  /* the black rain-stains (水痕) that streak every Wuyi cliff, uneven; 晒布岩 is combed top to bottom with them like cloth
+     hung out to dry, and 接笋峰 is cracked across instead */
+  const cliffs=PEAKS.map(([c,t,w,f],i)=>{let d=""; const k=KIND[i], n=k==="wall"?14:Math.max(2,Math.round(w/9));
+    if(k==="shoot"){[0.3,0.52,0.72].forEach((q,j)=>{const y=t+(f-t)*q; d+=`M${(c-w*0.95).toFixed(1)} ${y.toFixed(1)}Q${c} ${(y+(j%2?2:-2)).toFixed(1)} ${(c+w*0.95).toFixed(1)} ${(y+1).toFixed(1)}`;}); return d;}
+    const top=k==="tilt"?t+20:t, x0=k==="wall"?c-w*0.95:c-w*0.82, x1=k==="wall"?c+w*0.75:c+w*0.82;
+    for(let i2=0;i2<n;i2++){const a=(i2+0.5)/n, x=x0+(x1-x0)*a, kk=a*2-1, y0=top+(k==="wall"?6+((i2*5)%7):Math.min(24,w*0.6)*Math.abs(kk)+8+((i2*7)%9)),
+        y1=f-22-((i2*13)%(w*(k==="wall"?0.5:0.9)));
+      d+=`M${x.toFixed(1)} ${y0.toFixed(1)}L${(x+(k==="wall"?0.6:kk*w*0.12)).toFixed(1)} ${y1.toFixed(1)}`;} return d;}).join("");
+  /* the green on each crown: [centre, top, half-width] of the cap, which is not always the peak's middle */
+  const CAPS=PEAKS.map(([c,t,w],i)=>({dome:[c,t-2,w*0.92],wall:[c-w*0.25,t-1,w*0.72],maiden:[c,t,w*0.86],tilt:[c+w*0.5,t,w*0.4],shoot:[c,t-1,w*0.88],beak:[c-w*0.1,t-2,w*0.9]})[KIND[i]]);
+  const caps=CAPS.map(([c,t,w])=>`M${c-w*0.8} ${t+w*0.32}C${c-w*0.7} ${t+2} ${c-w*0.35} ${t-1.5} ${c} ${t-1.5}C${c+w*0.35} ${t-1.5} ${c+w*0.7} ${t+2} ${c+w*0.8} ${t+w*0.32}`+
     `Q${c+w*0.4} ${t+w*0.2} ${c} ${t+w*0.26}Q${c-w*0.4} ${t+w*0.2} ${c-w*0.8} ${t+w*0.32}Z`).join("");
+  /* 马尾松: a few flat-topped pines stand up out of the green on the crowns, the way they do on every summit there */
+  const pine=(x,y,s)=>`M${x} ${y}v${-6*s}`+[0,1,2].map(j=>{const yy=y-6*s+j*1.8*s, r=(2.6+j*1.2)*s; return `M${(x-r).toFixed(1)} ${(yy+0.9*s).toFixed(1)}Q${x} ${(yy-1.3*s).toFixed(1)} ${(x+r).toFixed(1)} ${(yy+0.9*s).toFixed(1)}Z`;}).join("");
+  const pines=[[140,61,1.4],[160,60,1.1],[312,29,1.5],[336,30,1.2],[531,87,1.1],[545,87,.9],[763,28,1.4],[870,74,1],[972,74,1.2],[1160,95,1.2]].map(([x,y,s])=>pine(x,y,s)).join("");
+  /* 毛竹: clumps of moso bamboo, arching culms with feathery tops, in the gullies and behind the roasting house;
+     every child there grew up with their sound in the wind */
+  const bamboo=(x,base,h,n,lean)=>{let d="";
+    for(let j=0;j<n;j++){const bx=x+j*4.2-(n-1)*2.1, top=base-h*(0.78+((j*37)%23)/100), dx=lean*(6+j*2)+(j-(n-1)/2)*3;
+      d+=`<path class="culm" d="M${bx.toFixed(1)} ${base}Q${(bx+dx*0.3).toFixed(1)} ${((base+top)/2).toFixed(1)} ${(bx+dx).toFixed(1)} ${top.toFixed(1)}"/>`;
+      for(let q=0;q<6;q++){const ty=top+q*h*0.09, tx=bx+dx*(1-q*0.09), s=q%2?1:-1, L=9-q*0.6;
+        d+=`<path class="leaf" d="M${tx.toFixed(1)} ${ty.toFixed(1)}q${(s*L*0.5).toFixed(1)} -.6 ${(s*L).toFixed(1)} ${(L*0.55).toFixed(1)}q${(-s*L*0.55).toFixed(1)} -.2 ${(-s*L).toFixed(1)} ${(-L*0.3).toFixed(1)}Z"/>`;}}
+    return d;};
+  /* 正岩茶 grows in the 坑涧, the gullies between the peaks: short stepped terraces climbing the slope at a peak's foot */
+  const keng=[[208,186,62,1],[1068,178,56,-1],[604,176,44,1]].map(([x,y,w,dir])=>[0,1,2,3].map(r=>{
+      const xx=x+dir*r*13, yy=y-r*6.5, ww=w-r*7; let d="";
+      for(let b=0;b+12<=ww;b+=14){d+=`M${xx+b} ${yy}q6 -6 12 0`;} return d;}).join("")).join("");
+  const kengWalls=[[208,186,62,1],[1068,178,56,-1],[604,176,44,1]].map(([x,y,w,dir])=>[0,1,2,3].map(r=>{
+      const xx=x+dir*r*13, yy=y-r*6.5+3.6, ww=w-r*7; return `M${xx-2} ${yy}h${ww}`;}).join("")).join("");
   /* 岩茶 grows in pockets among the rocks (盆景式茶园): short stone-walled terraces, each a line of round bushes,
      broken where a boulder or a gully comes down, not endless rows across the hills */
   const GAPS=[[95,128],[300,335],[455,500],[640,668],[790,840],[1085,1120]];
@@ -3435,8 +3484,11 @@ $("regTotal").textContent=XT.length.toLocaleString("en");
     <path class="caps" d="${caps}"/>
     <path class="snowcap" d="${FAR}" clip-path="url(#wycap)"/>
     <g class="cloudsea" filter="url(#wyblur)"><ellipse cx="150" cy="150" rx="230" ry="16"/><ellipse cx="520" cy="146" rx="260" ry="18"/><ellipse cx="880" cy="150" rx="240" ry="15"/><ellipse cx="1180" cy="140" rx="200" ry="17"/></g>
+    <path class="pines" d="${pines}"/>
+    <g class="bamboo far-bamboo">${bamboo(1022,176,38,5,.7)}</g>
     <path class="near" d="M0 260V200C150 175 300 165 450 180C600 195 700 205 850 190C1000 175 1100 185 1200 200V260Z"/>
-    <g clip-path="url(#wyland)"><path class="rocks" d="${rocks}"/><g class="walls">${walls}</g><g class="rows">${rows}</g>
+    <g class="keng"><path class="kwall" d="${kengWalls}"/><path d="${keng}"/></g>
+    <g clip-path="url(#wyland)"><g class="bamboo">${bamboo(318,224,46,5,.6)+bamboo(1104,230,44,4,-.5)+bamboo(42,222,34,3,.5)}</g><path class="rocks" d="${rocks}"/><g class="walls">${walls}</g><g class="rows">${rows}</g>
     <g class="frostrows" transform="translate(0,-3)">${rows}</g></g>
     <path class="creek" d="M0 236C90 228 170 246 260 242C350 238 400 230 480 238C560 246 640 236 760 248C790 251 815 256 836 262H772L760 259C640 250 560 258 480 251C400 244 350 253 260 255C170 258 90 242 0 251Z"/>
     <path class="bank" d="M0 235C90 227 170 245 260 241C350 237 400 229 480 237C560 245 640 235 762 247C792 250 817 255 838 262"/>
@@ -3452,7 +3504,7 @@ $("regTotal").textContent=XT.length.toLocaleString("en");
         <path d="M-14.5 -9H-7.5L-8.5 -4H-13.5Z"/><path d="M7.5 -9H14.5L13.5 -4H8.5Z"/></g></g></g></g>
     <g class="fig trays"><ellipse cx="912" cy="191" rx="12" ry="2.6"/><ellipse cx="1018" cy="190" rx="12" ry="2.6"/><ellipse cx="1045" cy="192" rx="10" ry="2.3"/></g>
     <g class="fig">
-      <path d="M938 170Q952 169 970 154Q988 169 1002 170L996 174H944Z"/><rect x="946" y="174" width="48" height="16"/><rect x="984" y="150" width="6" height="14"/>
+      <path d="M934 168.5Q940 172 947 169.5Q958 164 970 153.5Q982 164 993 169.5Q1000 172 1006 168.5L1001 174H939Z"/><path d="M944 174H996" stroke="currentColor" stroke-width=".8" opacity=".5"/><rect x="946" y="174" width="48" height="16"/><rect x="984" y="150" width="6" height="14"/>
     </g>
     <g class="fig raft"><g class="rfade"><rect x="0" y="238" width="36" height="4" rx="2"/><g class="rman"><circle cx="16" cy="224" r="3"/><path d="M16 227V238M16 230L24 228" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
       <path class="rpole" d="M28 240L42 210" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g></g>
@@ -3461,7 +3513,7 @@ $("regTotal").textContent=XT.length.toLocaleString("en");
     <g class="lanterns"><path d="M950 174V177M990 174V177" stroke-width="1"/><ellipse cx="950" cy="181" rx="3.6" ry="4.6"/><ellipse cx="990" cy="181" rx="3.6" ry="4.6"/></g>
     <g class="lanternrow"><path d="M560 186Q640 176 720 184T880 172" fill="none" stroke-width=".8"/>${[[580,186],[620,182],[660,180],[700,183],[740,185],[780,182],[820,177],[860,174]].map(([x,y])=>`<ellipse cx="${x}" cy="${y+6}" rx="3" ry="3.8"/>`).join("")}</g>
     <g class="flags"><path d="M150 214V190M178 210V186M206 213V189" stroke-width="1.4" fill="none"/><path d="M150 190L161 193.5L150 197ZM178 186L189 189.5L178 193ZM206 189L217 192.5L206 196Z"/></g>
-    <g class="climbers"><circle cx="531" cy="88" r="1.9"/><path d="M531 89.8V95" stroke-width="1.6"/><circle cx="544" cy="86" r="1.9"/><path d="M544 87.8V93" stroke-width="1.6"/><circle cx="557" cy="99" r="1.9"/><path d="M557 100.8V106" stroke-width="1.6"/><circle cx="951" cy="80" r="1.9"/><path d="M951 81.8V87" stroke-width="1.6"/><circle cx="964" cy="82" r="1.9"/><path d="M964 83.8V89" stroke-width="1.6"/></g>
+    <g class="climbers"><circle cx="531" cy="88" r="1.9"/><path d="M531 89.8V95" stroke-width="1.6"/><circle cx="544" cy="86" r="1.9"/><path d="M544 87.8V93" stroke-width="1.6"/><circle cx="550" cy="93" r="1.9"/><path d="M550 94.8V100" stroke-width="1.6"/><circle cx="951" cy="80" r="1.9"/><path d="M951 81.8V87" stroke-width="1.6"/><circle cx="964" cy="82" r="1.9"/><path d="M964 83.8V89" stroke-width="1.6"/></g>
     <g class="ju">${[[938,191],[943,192.5],[999,191.5],[1004,192.5],[1009,191]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2"/>`).join("")}</g>
     <g class="crowd">${[[904,192],[916,194],[927,193],[1012,193],[1024,195],[1036,193],[1049,195],[1061,194]].map(([x,y])=>`<circle cx="${x}" cy="${y-9}" r="2.6"/><path d="M${x-3} ${y}Q${x} ${y-9} ${x+3} ${y}Z"/>`).join("")}</g>
     <rect class="banner" x="950" y="175.5" width="40" height="3.2" rx=".6"/>
