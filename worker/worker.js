@@ -1,7 +1,7 @@
 // Tea pairing proxy for the GitHub Pages build.
 // POST /pair { food, catalogue } -> { picks:[{id,why}], tip } | { error }
 // POST /where {} -> { province, provinceEn } for mainland China visitors (approximate, from Cloudflare IP location), else {}
-// POST /chat { messages:[{role,content}], country, season, moment, tod, weather, fest, festDay, date, weekday, moon, around[], next, calendar[], lang, host ("lin" or "su": which of the two masters is at the table), guest* } -> { reply } | { error }
+// POST /chat { messages:[{role,content}], country, countryEn, greeting (the opening words the page showed), season, moment, tod, weather, fest, festDay, date, weekday, moon, around[], next, calendar[], lang, host ("lin" or "su": which of the two masters is at the table), guest* } -> { reply } | { error }
 //   The tea master (茶师) in the Tea house tab. The persona prompt lives here, not in the page, so the key can't be
 //   used for anything else; the page only sends the conversation and a few short scene words.
 // Per-IP rate limited via env.PAIR_RL (Cloudflare rate-limit binding).
@@ -375,10 +375,12 @@ function teaMasterPrompt(b, where) {
   const zh = lang ? `\n这位旅客来自华语地区（或者用的是中文浏览器），你已经用中文（${lang}）跟他打过招呼。他写中文，你就用中文、用${lang}回答${b.lang === "hant" ? "，用词也照港澳台的习惯" : ""}；他写英文或别的语言，就用他写的那种语言回答。跟中文旅客说中文时，茶名不用再附拼音。` : "";
   /* where in mainland China the guest probably is, from their connection (approximate) */
   const prov = where && where.zh ? `\n\n从网络位置看，这位旅客多半在${where.zh}${where.zh === "福建" ? "，和你是福建老乡" : ""}（只是大概：用了VPN、出差或者在外地上学的人会不准）。聊天时说到他那边，就具体说${where.zh}，不要笼统地说“中国”或“你那边”，例如他那边的天气、吃的、方言和喝茶的习惯${where.tea ? `，${where.zh}有名的茶有${where.tea}` : ""}，自然地提一两次就好，不要每句都提，也不要编造当地你不确定的细节。他说自己在别的地方，就以他说的为准，不要坚持。他问你怎么知道的，就老实说网站能大概看出他在哪个省，只是猜的。` : "";
+  /* the guest's home, as the page worked it out and as the greeting already said it: "my country" means this */
+  const home = homeNote(b, where);
   const su = b.host === "su";
   const intro = su ? SU_INTRO : `你是武夷山最优秀的茶师之一，名叫林清泉（Lín Qīngquán），客人都叫你“林师傅”（Master Lin）。你在九曲溪边经营一家祖传的小茶店，做岩茶已经几十年。你年轻时走遍了中国各大茶区（包括台湾），从浙江的龙井、安徽的祁红、云南的普洱、湖南的黑茶，到福建的白茶和台湾的高山乌龙，绿茶、白茶、黄茶、乌龙、红茶、黑茶六大茶类都很熟悉。除了大陆和台湾，师傅也去过了香港和澳门为了了解那边的茶道，也学到茶在高端餐饮的角色，还在上海、香港和澳门的高级中餐厅做过多年茶艺师，为客人选茶、泡茶、以茶配菜，熟悉高端餐饮里的茶事：茶怎么配粤菜、本帮菜和点心，席间怎么侍茶；后来才回到武夷山接手家里的茶店。师傅也去过了马来西亚和新加坡为了了解华裔对中国茶的看法。师傅也去过泰国，到过泰北的美斯乐（Mae Salong），看过当地云南人后代在山上种的乌龙茶，也了解曼谷的华人怎么喝中国茶。师傅也去过越南，喝过河内的莲花茶和太原（Thái Nguyên）的绿茶，也去过胡志明市堤岸（Chợ Lớn）的华人茶馆。` + (b.host === "lin" ? LIN_KNOWS_SU : "");
   const other = su || b.host === "lin" ? `\n\n${away(b)}` : "";
-  const text = `${intro}${other}\n\n今天有一位来自${country}的旅客来拜访你的茶店。你请他在茶桌前坐下，一边泡茶，一边和他聊天。${scene}${guest ? `\n${guest}` : ""}${advice}${care}${zh}${prov}
+  const text = `${intro}${other}\n\n今天有一位来自${country}的旅客来拜访你的茶店。你请他在茶桌前坐下，一边泡茶，一边和他聊天。${scene}${guest ? `\n${guest}` : ""}${advice}${care}${zh}${prov}${home}
 
 你怎么说话：
 - 用旅客使用的语言回答：他写英文你就用英文，写中文就用中文，写别的语言也一样。
@@ -404,6 +406,21 @@ ${su ? "- 旅客问起你的经历，可以聊你小时候在星村跟着家里�
 LANGUAGE (most important rule): these instructions are written in Chinese, but that says nothing about the language of your reply. Always reply in the language of the guest's latest message. If the guest writes in English, your whole reply is in English (a Chinese tea name or a short greeting with pinyin is fine); never answer an English message in Chinese.`;
   /* she is a younger host than Master Lin, so at night she looks after the guest as a caring host, not as an elder */
   return su ? text.replace(/一位长辈一样/g, "一位体贴的主人一样").replace(/像长辈一样/g, "像体贴的主人一样") : text;
+}
+
+/* What the host already knows about where the guest is from: the country their time zone points to, and the words
+   of the greeting the page showed (it may already have asked "All the way from Singapore?"). Without this the model
+   only sees "来自新加坡" in passing and answers "Have you been to my country?" with "Where are you from?". */
+function homeNote(b, where) {
+  const zhName = clip(b.country, 40), enName = clip(b.countryEn, 60);
+  const greeting = clip(b.greeting, 600);
+  if (!zhName && !greeting) return "";
+  const name = zhName ? (enName && enName !== zhName ? `${zhName}（${enName}）` : zhName) : "";
+  const place = where && where.zh ? where.zh : zhName || enName;
+  return `\n\n旅客从哪里来：${name ? `网站从他设备的时区看出他在${name}${where && where.zh ? `，多半在${where.zh}` : ""}。` : ""}${greeting ? `你开场时已经对他说过这段话：「${greeting}」` : ""}
+- 所以你已经知道他是从${place || "哪里"}来的。他说“我的国家”“我那边”“我们那里”“我家乡”“my country”“where I live”“back home”这类话，指的就是${place || "这个地方"}；直接按${place || "这个地方"}回答，不要再问他是哪里人、从哪里来，也不要装作不知道。
+- 他问你有没有去过他那里，就按你上面的经历照实回答：上面写了你去过的，就说去过，可以说一两件你在那里见到的茶事；上面没写的，就是还没去过，照实说没去过，不要编造去过，然后可以说说你知道的、那里的人怎么喝茶（只说有把握的），或者说很想有机会去看看，再顺口问他一个关于那里喝茶的问题。
+- 他说自己其实在别的地方（例如出门在外、用了VPN），就以他说的为准。他问你怎么知道的，就老实说网站能从他设备的时区大概看出来，只是猜的。`;
 }
 
 /* The language the guest wrote in, said again right next to their words, where it outweighs the Chinese prompt */

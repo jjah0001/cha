@@ -3919,7 +3919,7 @@ initReviews();
     const out=String(t).replace(/\*([^*\n]{1,120})\*|（([^）\n]{1,40})）/g,(m,a,b)=>{acts+=" "+(a||b); return "";})
       .replace(/\*+/g,"").replace(/[ \t]{2,}/g," ").replace(/ +([,.!?;:，。！？])/g,"$1").replace(/\n[ \t]+/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
     return {text:out||String(t).replace(/\*+/g,"").trim(),pours:/pour|refill|top[s]? up|倒|斟|续/i.test(acts)};};
-  const msgs=[]; let busy=false, plainRun=0;
+  const msgs=[]; let busy=false, plainRun=0, greeting="";
   const para=t=>esc(t).split(/\n{2,}/).map(p=>`<p>${p.replace(/\n/g,"<br>")}</p>`).join("");
   /* keep the newest words in view: inside the log on wide screens, on the page itself on phones where the log grows */
   const follow=el=>{log.scrollTop=log.scrollHeight; if(log.scrollHeight<=log.clientHeight+2&&el){const r=el.getBoundingClientRect();
@@ -4116,7 +4116,7 @@ initReviews();
     setBusy(true); const say=add("him",`<span class="th-dots" aria-label="${WHO.en} is thinking"><span></span><span></span><span></span></span>`);
     try{const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),45000);
       const r=await fetch(chatUrl,{method:"POST",headers:{"content-type":"application/json"},signal:ctl.signal,
-        body:JSON.stringify({messages:msgs.slice(-16),country:country.zh,lang:ZH,host:HOST,...scene(),...guest()})}); clearTimeout(to);
+        body:JSON.stringify({messages:msgs.slice(-16),country:country.zh,countryEn:country.en,greeting,lang:ZH,host:HOST,...scene(),...guest()})}); clearTimeout(to);
       if(r.status===429) throw {code:"rate"};
       if(!r.ok){let why="";try{why=(await r.json()).error||""}catch(e){} console.warn("Master Lin: chat failed",r.status,why); throw {code:"up"};}
       const d=await r.json(); const raw=String(d.reply||"").trim(); if(!raw) throw {code:"up"};
@@ -4147,7 +4147,7 @@ initReviews();
      dry leaf held out for the guest to see, leaf into the pot, and the first water on. */
   const open=()=>{if(greeted||$("teahouse").hidden) return; greeted=true; setBusy(true); const el=add("him",`<span class="th-dots" aria-hidden="true"><span></span><span></span><span></span></span>`);
     whereNow().then(()=>{const t0=greet(); return ZH==="hant"&&window.chaToHant?window.chaToHant(t0).catch(()=>t0):t0;})
-      .then(t=>speak(el,t,[{gesture:"welcome",at:0},{gesture:"warm",at:.2},{gesture:"show",at:.5},{gesture:"load",at:.66},{gesture:"brew",at:.86}],5)).then(()=>{setBusy(false); showChips(); alone();});};
+      .then(t=>{greeting=t; return t;}).then(t=>speak(el,t,[{gesture:"welcome",at:0},{gesture:"warm",at:.2},{gesture:"show",at:.5},{gesture:"load",at:.66},{gesture:"brew",at:.86}],5)).then(()=>{setBusy(false); showChips(); alone();});};
   new MutationObserver(open).observe($("teahouse"),{attributes:true,attributeFilter:["hidden"]}); open();
   if(ZH){inp.placeholder=T("","问问"+WHO.zh+"…","問問"+WHO.zht+"…"); inp.setAttribute("aria-label",T("","你想对"+WHO.zh+"说的话","你想對"+WHO.zht+"說的話")); if(send.textContent.trim()==="Ask") send.textContent=T("","问","問");}
   if(!chatUrl){inp.placeholder=T(WHO.en+" isn’t available on this copy of the site","这个版本的网站没有接通"+WHO.zh,"這個版本的網站沒有接通"+WHO.zht); inp.disabled=true; send.disabled=true;}
