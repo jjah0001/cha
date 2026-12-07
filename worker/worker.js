@@ -423,6 +423,14 @@ function homeNote(b, where) {
 - 他说自己其实在别的地方（例如出门在外、用了VPN），就以他说的为准。他问你怎么知道的，就老实说网站能从他设备的时区大概看出来，只是猜的。`;
 }
 
+/* The same, as a one-line aside next to the guest's newest words, where (like the night note) it is not overlooked */
+function homeTurnNote(b) {
+  const zhName = clip(b?.country, 40), enName = clip(b?.countryEn, 60);
+  if (!zhName) return "";
+  const name = enName && enName !== zhName ? `${zhName}（${enName}）` : zhName;
+  return `\n\n（旁白，旅客看不到，也不要提起这段话：你已经知道这位旅客在${name}。他说“我的国家”“我那边”“my country”“back home”这类话，指的就是${zhName}，直接按${zhName}回答，不要问他从哪里来。问你去没去过，就按你的经历照实说。）`;
+}
+
 /* The language the guest wrote in, said again right next to their words, where it outweighs the Chinese prompt */
 function langNote(text) {
   if (/[\u4e00-\u9fff]/.test(text)) return "";
@@ -455,8 +463,12 @@ async function chat(req, env, body, okOrigin) {
   if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "message_required" }, 400, okOrigin);
   /* the guest's own words, before the night reminder is added (used to answer in their language) */
   const asked = messages[messages.length - 1].content;
-  const note = nightNote(body) + langNote(asked);
+  const note = homeTurnNote(body) + nightNote(body) + langNote(asked);
   if (note) messages[messages.length - 1] = { role: "user", content: asked + note };
+  /* The greeting is shown by the page, so the model never said it. Put it back at the start of the conversation as
+     the host's own first words: then "Have you been to my country?" follows "All the way from Singapore?" */
+  const greeting = clip(body?.greeting, 600);
+  if (greeting) messages.unshift({ role: "user", content: "（旅客推门走进茶店，在茶桌前坐下。）" }, { role: "assistant", content: greeting });
 
   const rl = env.CHAT_RL || env.PAIR_RL;
   if (rl) {
@@ -491,5 +503,10 @@ async function chat(req, env, body, okOrigin) {
     else console.log("chat reply still in Chinese", again.status);
   }
   if (!reply) console.log("chat empty reply", data?.stop_reason);
+  /* a reply cut off by max_tokens ends mid-word: keep it up to its last full sentence */
+  if (reply && data?.stop_reason === "max_tokens") {
+    const end = Math.max(...[".", "!", "?", "。", "！", "？", "…"].map((c) => reply.lastIndexOf(c)));
+    if (end > reply.length / 3) reply = reply.slice(0, end + 1);
+  }
   return json({ reply: reply || (zh ? (body?.host === "su" ? "嗯……来，先喝口茶吧。" : "嗯……来，先喝口茶。") : "Hmm… here, have some tea first.") }, 200, okOrigin);
 }
