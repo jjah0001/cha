@@ -3915,8 +3915,10 @@ initReviews();
       F={spring:"autumn",autumn:"spring",summer:"winter",winter:"summer"}, n=N[d.getMonth()];
     return {guestHemi:SC.south?"south":"north",guestSeason:SC.forced?"":SC.south?F[n]:n,guestTime:String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};};
   /* stage directions like *nods* or (smiles) are taken out of what he says; if one is about pouring, he pours instead */
+  /* full-width brackets are stage directions only when they hold a gesture: （笑）（倒茶）, not 正山小种（红茶的鼻祖） or 大红袍（Dà Hóng Páo） */
+  const ACT=/笑|点头|摇头|倒茶|倒一|斟|续杯|续茶|递|端起|闻|抿|喝了|啜|放下|拿起|提起|示意|眨眼|叹气|起身|坐下|低头|抬头|指着|搓手|伸手/;
   const tidy=t=>{let acts="";
-    const out=String(t).replace(/\*([^*\n]{1,120})\*|（([^）\n]{1,40})）/g,(m,a,b)=>{acts+=" "+(a||b); return "";})
+    const out=String(t).replace(/\*([^*\n]{1,120})\*|（([^）\n]{1,40})）/g,(m,a,b)=>{if(b&&!(ACT.test(b)&&b.length<=12)) return m; acts+=" "+(a||b); return "";})
       .replace(/\*+/g,"").replace(/[ \t]{2,}/g," ").replace(/ +([,.!?;:，。！？])/g,"$1").replace(/\n[ \t]+/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
     return {text:out||String(t).replace(/\*+/g,"").trim(),pours:/pour|refill|top[s]? up|倒|斟|续/i.test(acts)};};
   const msgs=[]; let busy=false, plainRun=0, greeting="";
