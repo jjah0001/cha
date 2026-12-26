@@ -212,14 +212,14 @@ For a proper AI picker on the public site, deploy the Cloudflare Worker in `work
    cd worker
    npm install
    npx wrangler login
-   npx wrangler secret put ANTHROPIC_API_KEY   # paste your Anthropic key
+   npx wrangler secret put DEEPSEEK_API_KEY    # paste your DeepSeek key (platform.deepseek.com)
    npx wrangler deploy
    ```
    `wrangler.toml` sets a per-IP rate limit of 10 requests/minute and locks the allowed origins to `https://jjah0001.github.io`. Edit `ALLOWED_ORIGINS` if your Pages URL differs.
-2. **Wire the build.** Copy the deployed URL (ends in `.workers.dev`) and set it as a repo variable: *Settings → Secrets and variables → Actions → Variables → `PAIR_PROXY_URL`* = `https://tea-pair.<your-subdomain>.workers.dev/pair`. The next push rebuilds and the pairing picker calls the Worker, which forwards to `claude-haiku-4-5` and returns the same JSON shape the in-page code expects. If `PAIR_PROXY_URL` is unset, the build logs `pairing proxy: none (local keyword fallback)` and the keyword matcher continues to run.
+2. **Wire the build.** Copy the deployed URL (ends in `.workers.dev`) and set it as a repo variable: *Settings → Secrets and variables → Actions → Variables → `PAIR_PROXY_URL`* = `https://tea-pair.<your-subdomain>.workers.dev/pair`. The next push rebuilds and the pairing picker calls the Worker, which forwards to DeepSeek (`deepseek-flash`) and returns the same JSON shape the in-page code expects. If `PAIR_PROXY_URL` is unset, the build logs `pairing proxy: none (local keyword fallback)` and the keyword matcher continues to run.
 3. **Local build with the proxy.** Set `PAIR_PROXY_URL=https://…/pair npm run build`, or add `"pairProxyUrl": "https://…/pair"` to `config.json`.
 
-Costs: the Worker free tier covers a personal site many times over; Anthropic bills per request. The per-IP rate limit caps the surprise-bill risk.
+Costs: the Worker free tier covers a personal site many times over; DeepSeek bills per request. The per-IP rate limit caps the surprise-bill risk.
 
 ## Expanded profile layout (2026-10-26)
 
