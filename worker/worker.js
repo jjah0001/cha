@@ -1,6 +1,6 @@
 // Tea pairing proxy for the GitHub Pages build.
 // POST /pair { food, catalogue } -> { picks:[{id,why}], tip } | { error }
-// POST /where {} -> { province, provinceEn } for mainland China visitors (approximate, from Cloudflare IP location), else {}
+// POST /where {} -> { country (ISO code of the visitor's connection, from Cloudflare IP location), province, provinceEn (mainland China only, approximate) }, or {} when unknown
 // POST /chat { messages:[{role,content}], country, countryEn, greeting (the opening words the page showed), season, moment, tod, weather, fest, festDay, date, weekday, moon, around[], next, calendar[], lang, host ("lin" or "su": which of the two masters is at the table), guest* } -> { reply } | { error }
 //   The tea master (茶师) in the Tea house tab. The persona prompt lives here, not in the page, so the key can't be
 //   used for anything else; the page only sends the conversation and a few short scene words.
@@ -36,8 +36,10 @@ export default {
     let body = null;
     try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400, okOrigin); }
     if (url.pathname === "/chat") return chat(req, env, body, okOrigin);
-    /* the province only (nothing is stored), so his greeting can name it */
-    if (url.pathname === "/where") { const p = province(req); return json(p ? { province: p.zh, provinceEn: p.en } : {}, 200, okOrigin); }
+    /* the country of their connection, and in mainland China the province (nothing is stored), so his greeting
+       names where the guest really is: a phone roaming abroad keeps its home time zone */
+    if (url.pathname === "/where") { const cc = ipCountry(req), p = province(req);
+      return json({ ...(cc ? { country: cc } : {}), ...(p ? { province: p.zh, provinceEn: p.en } : {}) }, 200, okOrigin); }
     const food = String(body?.food || "").slice(0, 200).trim();
     const catalogue = String(body?.catalogue || "").slice(0, 40000);
     if (!food || !catalogue) return json({ error: "food_and_catalogue_required" }, 400, okOrigin);
@@ -84,6 +86,11 @@ const PROVINCES = [
   ["Heilongjiang", "HL", "黑龙江", ""], ["Inner Mongolia", "NM", "内蒙古", "奶茶"], ["Ningxia", "NX", "宁夏", "八宝茶"],
   ["Gansu", "GS", "甘肃", "三炮台盖碗茶"], ["Qinghai", "QH", "青海", ""], ["Xinjiang", "XJ", "新疆", "奶茶"], ["Tibet", "XZ", "西藏", "酥油茶"],
 ];
+/* the country the request comes from (ISO code), or "": Cloudflare's XX is unknown and T1 is Tor */
+function ipCountry(req) {
+  const cc = String(req?.cf?.country || "").toUpperCase();
+  return /^[A-Z]{2}$/.test(cc) && cc !== "XX" && cc !== "T1" ? cc : "";
+}
 /* where in mainland China the request comes from, or null: approximate, and wrong behind a VPN */
 function province(req) {
   const cf = req?.cf;
@@ -397,7 +404,8 @@ LANGUAGE (most important rule): these instructions are written in Chinese, but t
   return su ? text.replace(/一位长辈一样/g, "一位体贴的主人一样").replace(/像长辈一样/g, "像体贴的主人一样") : text;
 }
 
-/* What the host already knows about where the guest is from: the country their time zone points to, and the words
+/* What the host already knows about where the guest is from: the country the page settled on (their connection's,
+   else their time zone's), and the words
    of the greeting the page showed (it may already have asked "All the way from Singapore?"). Without this the model
    only sees "来自新加坡" in passing and answers "Have you been to my country?" with "Where are you from?". */
 function homeNote(b, where) {
@@ -406,10 +414,11 @@ function homeNote(b, where) {
   if (!zhName && !greeting) return "";
   const name = zhName ? (enName && enName !== zhName ? `${zhName}（${enName}）` : zhName) : "";
   const place = where && where.zh ? where.zh : zhName || enName;
-  return `\n\n旅客从哪里来：${name ? `网站从他设备的时区看出他在${name}${where && where.zh ? `，多半在${where.zh}` : ""}。` : ""}${greeting ? `你开场时已经对他说过这段话：「${greeting}」` : ""}
+  const how = b.homeBy === "ip" ? "他上网的位置" : b.homeBy === "lang" ? "他浏览器的语言" : "他设备的时区";
+  return `\n\n旅客从哪里来：${name ? `网站从${how}看出他在${name}${where && where.zh ? `，多半在${where.zh}` : ""}。` : ""}${greeting ? `你开场时已经对他说过这段话：「${greeting}」` : ""}
 - 所以你已经知道他是从${place || "哪里"}来的。他说“我的国家”“我那边”“我们那里”“我家乡”“my country”“where I live”“back home”这类话，指的就是${place || "这个地方"}；直接按${place || "这个地方"}回答，不要再问他是哪里人、从哪里来，也不要装作不知道。
 - 他问你有没有去过他那里，就按你上面的经历照实回答：上面写了你去过的，就说去过，可以说一两件你在那里见到的茶事；上面没写的，就是还没去过，照实说没去过，不要编造去过，然后可以说说你知道的、那里的人怎么喝茶（只说有把握的），或者说很想有机会去看看，再顺口问他一个关于那里喝茶的问题。
-- 他说自己其实在别的地方（例如出门在外、用了VPN），就以他说的为准。他问你怎么知道的，就老实说网站能从他设备的时区大概看出来，只是猜的。`;
+- 他说自己其实在别的地方（例如出门在外、用了VPN、手机在漫游），或者说自己是哪里人，就以他说的为准，从此按他说的地方聊，不要再坚持上面这个猜测。他问你怎么知道的，就老实说网站能从${how}大概看出来，只是猜的。`;
 }
 
 /* The same, as a one-line aside next to the guest's newest words, where (like the night note) it is not overlooked */
@@ -417,7 +426,7 @@ function homeTurnNote(b) {
   const zhName = clip(b?.country, 40), enName = clip(b?.countryEn, 60);
   if (!zhName) return "";
   const name = enName && enName !== zhName ? `${zhName}（${enName}）` : zhName;
-  return `\n\n（旁白，旅客看不到，也不要提起这段话：你已经知道这位旅客在${name}。他说“我的国家”“我那边”“my country”“back home”这类话，指的就是${zhName}，直接按${zhName}回答，不要问他从哪里来。问你去没去过，就按你的经历照实说。）`;
+  return `\n\n（旁白，旅客看不到，也不要提起这段话：网站猜这位旅客在${name}。他说“我的国家”“我那边”“my country”“back home”这类话，指的就是${zhName}，直接按${zhName}回答，不要问他从哪里来。问你去没去过，就按你的经历照实说。但如果他在这次谈话里说过自己其实在别的地方、或是别处的人，就以他说的为准，不要再提${zhName}。）`;
 }
 
 /* The language the guest wrote in, said again right next to their words, where it outweighs the Chinese prompt */
